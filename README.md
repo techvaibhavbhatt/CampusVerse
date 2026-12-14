@@ -170,7 +170,7 @@ Helmet headers, rate limiting (stricter on auth routes), CORS allow-list, a requ
 
 ## Roadmap
 
-- AI resume match: rank listings against a student's skills and explain each match
+- AI-Powered Resume Matching (Planned):\*\* Introduce AI-based resume analysis to match students with relevant jobs and internships based on their skills, experience, and qualifications. Provide match scores, highlight missing skills, and explain why each opportunity is a good fit.
 - Real trending based on apply clicks and bookmarks
 - "Applied" tracker on the dashboard
 - Filters and pagination
