@@ -3,6 +3,10 @@
 
 const { isProductCompany, isSdeRole, isInternTitle } = require("./roleFilters");
 
+const TARGET_COMPANIES = [
+  "amazon", "google", "microsoft", "adobe", "salesforce", "atlassian",
+  "uber", "oracle", "flipkart", "razorpay", "phonepe", "swiggy",
+];
 async function fetchPage(appId, appKey, page, query) {
   const url =
     "https://api.adzuna.com/v1/api/jobs/in/search/" + page +
@@ -59,23 +63,48 @@ async function fetchAdzuna() {
   const internQuery = "what_or=intern%20internship%20trainee";
   const jobQuery = "what_or=software%20engineer%20developer%20sde";
 
-  const [internPages, jobPages] = await Promise.all([
+  const [internPages, jobPages, targetedPages] = await Promise.all([
     Promise.all([1, 2, 3, 4, 5].map((p) => fetchPage(appId, appKey, p, internQuery))),
     Promise.all([1, 2, 3].map((p) => fetchPage(appId, appKey, p, jobQuery))),
+    Promise.all(
+      TARGET_COMPANIES.map((name) =>
+        fetchPage(appId, appKey, 1, "what_and=" + encodeURIComponent(name) + "&what_or=intern%20internship%20trainee")
+      )
+    ),
   ]);
 
-  const interns = internPages
+  const companyOf = (j) => String((j.company && j.company.display_name) || "");
+  const isInternItem = (j) => isSdeRole(j.title) && isInternTitle(j.title);
+
+  const fromGeneral = internPages.flat().filter(isInternItem);
+  const fromTargeted = targetedPages
     .flat()
-    .filter((j) => isSdeRole(j.title) && isInternTitle(j.title))
+    .filter((j) => isInternItem(j) && isProductCompany(companyOf(j)));
+
+  // targeted results first, and drop duplicates by Adzuna id
+  const seen = new Set();
+  const interns = [...fromTargeted, ...fromGeneral]
+    .filter((j) => {
+      if (seen.has(j.id)) return false;
+      seen.add(j.id);
+      return true;
+    })
     .map((j) => toItem(j, "Internship"));
 
   const jobs = jobPages
     .flat()
-    .filter((j) => isSdeRole(j.title) && !isInternTitle(j.title) && isProductCompany(j.company && j.company.display_name))
+    .filter((j) => isSdeRole(j.title) && !isInternTitle(j.title) && isProductCompany(companyOf(j)))
     .slice(0, 40)
     .map((j) => toItem(j, "Job"));
 
+  TARGET_COMPANIES.forEach((name, i) => {
+    const count = targetedPages[i].filter(
+      (j) => isInternItem(j) && companyOf(j).toLowerCase().includes(name)
+    ).length;
+    console.log("[adzuna] " + name + ": " + count + " SDE internships found");
+  });
   console.log("[adzuna] kept " + interns.length + " internships and " + jobs.length + " jobs");
+
   return [...interns, ...jobs];
 }
 
