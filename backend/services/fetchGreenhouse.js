@@ -13,61 +13,28 @@ const { isSdeRole, isInternTitle, isIndiaLocation, isRemoteForIndia } = require(
 const MAX_JOBS_PER_COMPANY = 15;
 
 const GREENHOUSE_BOARDS = [
-  { name: "Razorpay", token: "razorpaysoftwareprivatelimited" },
-  { name: "Razorpay", token: "razorpay" },
-  { name: "Postman", token: "postman" },
-  { name: "Groww", token: "groww" },
-  { name: "BrowserStack", token: "browserstack" },
-  { name: "CleverTap", token: "clevertap" },
-  { name: "ThoughtSpot", token: "thoughtspot" },
-  { name: "Sprinklr", token: "sprinklr" },
-  { name: "Innovaccer", token: "innovaccer" },
-  { name: "Juspay", token: "juspay" },
-  { name: "ShareChat", token: "sharechat" },
-  { name: "Hasura", token: "hasura" },
-  { name: "Zeotap", token: "zeotap" },
-  { name: "Druva", token: "druva" },
-  { name: "Whatfix", token: "whatfix" },
-  { name: "MoEngage", token: "moengage" },
-  { name: "Freshworks", token: "freshworks" },
-  { name: "Meesho", token: "meesho" },
-  { name: "Swiggy", token: "swiggy" },
-  { name: "Zomato", token: "zomato" },
-  { name: "Cloudflare", token: "cloudflare" },
-  { name: "Stripe", token: "stripe" },
-  { name: "Airbnb", token: "airbnb" },
-  { name: "Dropbox", token: "dropbox" },
-  { name: "Pinterest", token: "pinterest" },
-  { name: "Reddit", token: "reddit" },
-  { name: "Discord", token: "discord" },
-  { name: "Figma", token: "figma" },
-  { name: "Twilio", token: "twilio" },
-  { name: "Datadog", token: "datadog" },
-  { name: "MongoDB", token: "mongodb" },
-  { name: "Elastic", token: "elastic" },
-  { name: "Coinbase", token: "coinbase" },
+  { name: "Groww", token: "groww" }, 
+  { name: "Druva", token: "druva" }, 
+  { name: "Slice", token: "slice" }, 
+  { name: "Stripe", token: "stripe" }, 
+  { name: "Cloudflare", token: "cloudflare" }, 
+  { name: "Databricks", token: "databricks" }, 
+  { name: "MongoDB", token: "mongodb" }, 
+  { name: "Elastic", token: "elastic" }, 
+  { name: "Twilio", token: "twilio" }, 
+  { name: "Datadog", token: "datadog" }, 
   { name: "GitLab", token: "gitlab" },
-  { name: "Asana", token: "asana" },
-  { name: "Databricks", token: "databricks" },
-  { name: "Okta", token: "okta" },
-  { name: "Samsara", token: "samsara" },
-  { name: "Robinhood", token: "robinhood" },
-  { name: "Lyft", token: "lyft" },
-  { name: "Instacart", token: "instacart" },
-  { name: "Plaid", token: "plaid" },
-  { name: "Brex", token: "brex" },
-  { name: "Rubrik", token: "rubrik" },
+  { name: "Okta", token: "okta" }, 
+  { name: "Zscaler", token: "zscaler" }, 
+  { name: "Figma", token: "figma" }, 
+  { name: "Airbnb", token: "airbnb" }, 
 ];
 
 const LEVER_BOARDS = [
-  { name: "CRED", token: "cred" },
-  { name: "PhonePe", token: "phonepe" },
-  { name: "Dream Sports", token: "dreamsports" },
-  { name: "Udaan", token: "udaan" },
-  { name: "ClearTax", token: "cleartax" },
-  { name: "MPL", token: "mpl" },
-  { name: "Spotify", token: "spotify" },
-  { name: "Palantir", token: "palantir" },
+  { name: "CRED", token: "cred" }, 
+  { name: "Meesho", token: "meesho" }, 
+  { name: "Paytm", token: "paytm" },
+  { name: "Pocket FM", token: "pocketfm" }, 
 ];
 
 async function getJson(url) {
@@ -173,12 +140,45 @@ async function fetchLeverBoard({ name, token }) {
   }
 }
 
+const ASHBY_BOARDS = [
+  { name: "Navi", token: "navi" },
+  { name: "Snowflake", token: "snowflake" }, 
+  { name: "Scaler", token: "scaler" },
+  { name: "Notion", token: "notion" },
+];
+async function fetchAshbyBoard({ name, token }) {
+  try {
+    const { ok, status, data } = await getJson("https://api.ashbyhq.com/posting-api/job-board/" + token);
+    if (!ok) {
+      console.log("[jobs] " + name + " (" + token + "): board not found, HTTP " + status);
+      return [];
+    }
+    const jobs = (data && data.jobs) || [];
+    const list = jobs.map((j) => ({
+      id: "ashby-" + token + "-" + j.id,
+      title: j.title,
+      location: (j.location || "") + (j.isRemote ? " Remote" : ""),
+      url: j.jobUrl || j.applyUrl,
+    }));
+    const picked = selectRoles(list);
+    console.log(
+      "[jobs] " + name + " (" + token + "): " + jobs.length + " openings, " +
+        picked.total + " SDE roles in India, " + picked.interns.length + " internships"
+    );
+    return picked.all.map((j) => makeItem({ ...j, company: name }));
+  } catch (err) {
+    console.log("[jobs] " + name + " (" + token + "): request failed, " + err.message);
+    return [];
+  }
+}
+
 async function fetchGreenhouse() {
-  const [fromGreenhouse, fromLever] = await Promise.all([
+  const [fromGreenhouse, fromLever, fromAshby] = await Promise.all([
     Promise.all(GREENHOUSE_BOARDS.map(fetchGreenhouseBoard)),
     Promise.all(LEVER_BOARDS.map(fetchLeverBoard)),
+    Promise.all(ASHBY_BOARDS.map(fetchAshbyBoard)),
   ]);
-  return [...fromGreenhouse.flat(), ...fromLever.flat()];
+  return [...fromGreenhouse.flat(), ...fromLever.flat(), ...fromAshby.flat()];
 }
 
 module.exports = fetchGreenhouse;
