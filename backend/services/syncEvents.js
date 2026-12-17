@@ -6,6 +6,7 @@ const fetchAdzuna = require("./fetchAdzuna");
 const fetchGreenhouse = require("./fetchGreenhouse");
 const fetchRemotive = require("./fetchRemotive");
 const fetchScholarships = require("./fetchScholarships");
+const fetchCompanyPages = require("./fetchCompanyPages");
 
 const SOURCES = [
   { name: "devpost", run: fetchDevpostHackathons },
@@ -15,7 +16,7 @@ const SOURCES = [
   { name: "adzuna", run: fetchAdzuna },
   { name: "greenhouse", run: fetchGreenhouse },
   { name: "remotive", run: fetchRemotive },
-  { name: "curated", run: fetchScholarships },
+  { name: "curated", run: async () => [...(await fetchScholarships()), ...(await fetchCompanyPages())] },
 ];
 
 // Sources we no longer use. Their leftover events get cleaned out.
